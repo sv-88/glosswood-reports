@@ -114,10 +114,10 @@ export async function getTraffic(env: Env, range: Range): Promise<Traffic> {
   const k = `t:${range.from}:${range.to}`;
   return cached(k, async () => {
     const [totals, daily, channels, pages] = await Promise.all([
-      runReport(env, { metrics: ['sessions', 'totalUsers'], range }),
+      runReport(env, { metrics: ['sessions', 'activeUsers'], range }),
       runReport(env, { dimensions: ['date'], metrics: ['sessions'], range }),
       runReport(env, { dimensions: ['sessionDefaultChannelGroup'], metrics: ['sessions'], range, orderMetric: 'sessions' }),
-      runReport(env, { dimensions: ['pagePath'], metrics: ['screenPageViews', 'totalUsers'], range, orderMetric: 'screenPageViews', limit: 40 }),
+      runReport(env, { dimensions: ['pagePath'], metrics: ['screenPageViews', 'activeUsers'], range, orderMetric: 'screenPageViews', limit: 40 }),
     ]);
     const unit: 'day' | 'month' = daysBetween(range.from, range.to) <= 31 ? 'day' : 'month';
     const m: Record<string, number> = {};
@@ -129,14 +129,14 @@ export async function getTraffic(env: Env, range: Range): Promise<Traffic> {
     if (unit === 'day') for (let i = 0; i < daysBetween(range.from, range.to); i++) m[shiftDay(range.from, i)] ??= 0;
     return {
       sessions: Number(totals[0]?.sessions ?? 0),
-      users: Number(totals[0]?.totalUsers ?? 0),
+      users: Number(totals[0]?.activeUsers ?? 0),
       unit,
       buckets: Object.entries(m).sort(([a], [b]) => a.localeCompare(b)).map(([key, sessions]) => ({ key, sessions })),
       channels: channels.map((r) => ({ label: String(r.sessionDefaultChannelGroup), n: Number(r.sessions) })),
       pages: pages
         .filter((r) => !String(r.pagePath).startsWith('/thank-you'))
         .slice(0, 15)
-        .map((r) => ({ path: String(r.pagePath), views: Number(r.screenPageViews), users: Number(r.totalUsers) })),
+        .map((r) => ({ path: String(r.pagePath), views: Number(r.screenPageViews), users: Number(r.activeUsers) })),
     };
   });
 }
@@ -169,7 +169,7 @@ function demoReport(q: Query): Row[] {
   const rnd = (s: string) => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return (h % 1000) / 1000; };
   const days = daysBetween(q.range.from, q.range.to);
   const dims = q.dimensions ?? [];
-  if (dims.length === 0) return [{ sessions: days * 118, totalUsers: days * 96 }];
+  if (dims.length === 0) return [{ sessions: days * 118, activeUsers: days * 96 }];
   if (dims[0] === 'date')
     return Array.from({ length: days }, (_, i) => {
       const d = shiftDay(q.range.from, i);
@@ -184,5 +184,5 @@ function demoReport(q: Query): Row[] {
       { sessionDefaultChannelGroup: c, pagePath: THANK_YOU.contact, screenPageViews: Math.round(days * [0.5, 0.4, 0.2, 0.1, 0.05][i]) },
     ]);
   const paths = ['/', '/lining-boards', '/acoustic-panels', '/vulcan-cladding', '/shiplap', '/sample-request', '/contact', '/interior', '/exterior', '/about'];
-  return paths.map((p, i) => ({ pagePath: p, screenPageViews: Math.round(days * (40 - i * 3.5)), totalUsers: Math.round(days * (30 - i * 2.5)) }));
+  return paths.map((p, i) => ({ pagePath: p, screenPageViews: Math.round(days * (40 - i * 3.5)), activeUsers: Math.round(days * (30 - i * 2.5)) }));
 }
