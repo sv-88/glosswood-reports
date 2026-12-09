@@ -9,6 +9,7 @@ const reports = [
   { href: '/forms', title: 'Form submissions', text: 'Sample requests and contact enquiries, by state, product and finish.' },
   { href: '/traffic', title: 'Website traffic', text: 'Visits over time, where visitors come from, and the most viewed pages.' },
   { href: '/enquiries', title: 'Enquiry performance', text: 'How many visits turn into enquiries, and which channels produce them.' },
+  { href: '/advertising', title: 'Paid advertising', text: 'Spend, visits, enquiries and cost per enquiry from Meta and Pinterest ads.' },
 ];
 ---
 <Layout title="Reports">
@@ -21,7 +22,6 @@ const reports = [
 
     <section class="tiles">
       {reports.map((r) => <a class="tile" href={`${base}${r.href}`}><h2>{r.title}</h2><p>{r.text}</p></a>)}
-      <div class="tile soon"><span class="badge">Coming soon</span><h2>Paid advertising</h2><p>Traffic and enquiries from Meta and Pinterest campaigns.</p></div>
     </section>
 
     <section class="card overall">

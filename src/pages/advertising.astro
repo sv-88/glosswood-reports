@@ -1,0 +1,21 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Header from '../components/Header.astro';
+import Controls from '../components/Controls.astro';
+import AdvertisingView from '../components/AdvertisingView.astro';
+import { getEnv } from '../lib/env';
+import { parseRange, fmtDate } from '../lib/range';
+import { daysBetween } from '../lib/aggregate';
+import { loadAdvertising } from '../lib/reports';
+
+const { range, compare } = parseRange(Astro.url);
+const r = await loadAdvertising(getEnv(Astro.locals), range, compare);
+const days = daysBetween(range.from, range.to);
+---
+<Layout title="Paid advertising">
+  <main class="wrap">
+    <Header kicker="Glosswood · Paid advertising" title="Paid advertising" sub={`${fmtDate(range.from)} – ${fmtDate(range.to)} · ${days} ${days === 1 ? 'day' : 'days'} · Perth time`} />
+    <Controls range={range} compare={compare} />
+    <AdvertisingView r={r} />
+  </main>
+</Layout>

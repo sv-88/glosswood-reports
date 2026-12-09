@@ -9,7 +9,10 @@ export type Sub = {
   page: string;
   products: string[];
   finishes: string[];
+  utm?: Utm; // campaign tags captured from the ad link, when present
 };
+
+export type Utm = { source: string; medium: string; campaign: string; content: string; term: string; landing: string };
 
 const AWST = 8 * 3600e3;
 const NON_PRODUCT = new Set([
@@ -43,6 +46,9 @@ export function fromLive(r: any): Sub | null {
   const finishes = isSample
     ? [...new Set(String(fr.Finishes ?? '').split(',').map(titleCase).filter(Boolean))]
     : [];
+  const clean = (k: string) => String(fr[k] ?? '').trim();
+  const utm: Utm = { source: clean('utm_source'), medium: clean('utm_medium'), campaign: clean('utm_campaign'), content: clean('utm_content'), term: clean('utm_term'), landing: clean('landing_page') };
+  const hasUtm = Object.values(utm).some(Boolean);
   return {
     t,
     form: isSample ? 'Sample request' : 'Contact',
@@ -51,6 +57,7 @@ export function fromLive(r: any): Sub | null {
     page: r.publishedPath || 'Not recorded',
     products,
     finishes,
+    ...(hasUtm ? { utm } : {}),
   };
 }
 

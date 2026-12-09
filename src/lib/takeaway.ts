@@ -1,6 +1,7 @@
 // Plain-English summaries, built from rules so they are always consistent with the numbers on the page.
 import { fmtNum, fmtPct, fmtDate } from './range';
-import type { Forms, TrafficData, EnquiryData } from './reports';
+import type { Forms, TrafficData, EnquiryData, AdsData } from './reports';
+import { costPer } from './advertising';
 
 const change = (a: number, b: number | null | undefined, noun: string, prevLabel: string) => {
   if (b === null || b === undefined) return '';
@@ -59,5 +60,35 @@ export function enquiryTakeaway(d: EnquiryData): string[] {
   const gaTotal = ga.sample + ga.contact;
   const gap = total === 0 ? 0 : Math.abs(gaTotal - total) / total;
   if (gap > 0.15) out.push(`Webflow (${fmtNum(total)}) and Google Analytics (${fmtNum(gaTotal)}) differ by more than usual; see "Why the counts can differ" below.`);
+  return out;
+}
+
+export const fmtMoney = (n: number) => '$' + n.toLocaleString('en-AU', { minimumFractionDigits: n < 100 ? 2 : 0, maximumFractionDigits: n < 100 ? 2 : 0 });
+
+export function adsTakeaway(d: AdsData): string[] {
+  const { cur, prev } = d;
+  const t = cur.total;
+  if (t.spend === 0 && t.visits === 0 && t.enquiries === 0) return ['No paid advertising spend, visits or enquiries were recorded in this period.'];
+  const out: string[] = [];
+  if (d.spendOk && t.spend > 0) {
+    const cpe = costPer(t);
+    let line = `Meta and Pinterest advertising cost ${fmtMoney(t.spend)}, which brought ${plural(t.clicks, 'click')}, ${plural(t.visits, 'website visit')} and ${plural(t.enquiries, 'enquiry').replace('enquirys', 'enquiries')}.`;
+    if (cpe !== null) line += ` That is ${fmtMoney(cpe)} per enquiry.`;
+    const pc = prev ? costPer(prev.total) : null;
+    if (cpe !== null && pc !== null && Math.abs(cpe - pc) / pc >= 0.01) line += ` The previous period was ${fmtMoney(pc)}, so cost per enquiry is ${cpe < pc ? 'down' : 'up'} ${Math.abs(Math.round(((cpe - pc) / pc) * 100))}%.`;
+    out.push(line);
+  } else if (!d.spendOk) {
+    out.push(`Ad spend is not connected, so costs can not be shown. Paid visits (${fmtNum(t.visits)}) and enquiries (${fmtNum(t.enquiries)}) are shown below.`);
+  } else {
+    out.push(`No ad spend is recorded for this period. Paid visits (${fmtNum(t.visits)}) and enquiries (${fmtNum(t.enquiries)}) are shown below.`);
+  }
+  const m = cur.byPlatform.meta, p = cur.byPlatform.pinterest;
+  if (m.enquiries + p.enquiries > 0) {
+    const [top, name] = m.enquiries >= p.enquiries ? [m, 'Meta'] : [p, 'Pinterest'];
+    out.push(`${name} produced the most enquiries (${fmtNum(top.enquiries)} of ${fmtNum(m.enquiries + p.enquiries)}).`);
+  }
+  const best = cur.ads.filter((a) => a.enquiries > 0).sort((a, b) => b.enquiries - a.enquiries)[0];
+  if (best) out.push(`The best performing ad was “${best.label}” (${best.platform === 'meta' ? 'Meta' : 'Pinterest'}) with ${plural(best.enquiries, 'enquiry').replace('enquirys', 'enquiries')}.`);
+  if (cur.allEnquiries > 0) out.push(`${fmtNum(cur.untracked)} of ${fmtNum(cur.allEnquiries)} enquiries did not come from a tagged Meta or Pinterest ad (organic, search, direct, or before tracking began).`);
   return out;
 }

@@ -7,6 +7,7 @@ export type Env = {
   DEMO_DATA?: string;
   GA4_PROPERTY_ID?: string;
   GA4_SERVICE_ACCOUNT_JSON?: string;
+  SPEND_SHEET_ID?: string;
 };
 
 export function getEnv(locals: unknown): Env {
@@ -22,5 +23,6 @@ export function getEnv(locals: unknown): Env {
     DEMO_DATA: pick('DEMO_DATA'),
     GA4_PROPERTY_ID: pick('GA4_PROPERTY_ID'),
     GA4_SERVICE_ACCOUNT_JSON: pick('GA4_SERVICE_ACCOUNT_JSON'),
+    SPEND_SHEET_ID: pick('SPEND_SHEET_ID'),
   };
 }

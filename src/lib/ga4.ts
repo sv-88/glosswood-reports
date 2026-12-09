@@ -27,7 +27,7 @@ export async function signJwt(sa: SA, now = Math.floor(Date.now() / 1000)) {
   const head = b64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
   const claim = b64url(JSON.stringify({
     iss: sa.client_email,
-    scope: 'https://www.googleapis.com/auth/analytics.readonly',
+    scope: 'https://www.googleapis.com/auth/analytics.readonly https://www.googleapis.com/auth/spreadsheets.readonly',
     aud: sa.token_uri || 'https://oauth2.googleapis.com/token',
     iat: now,
     exp: now + 3600,
@@ -37,7 +37,7 @@ export async function signJwt(sa: SA, now = Math.floor(Date.now() / 1000)) {
 }
 
 let tokenCache: { token: string; exp: number } | null = null;
-async function accessToken(sa: SA) {
+export async function accessToken(sa: SA) {
   if (tokenCache && tokenCache.exp > Date.now() + 60_000) return tokenCache.token;
   const res = await fetch(sa.token_uri || 'https://oauth2.googleapis.com/token', {
     method: 'POST',
@@ -164,11 +164,35 @@ export async function getThankYou(env: Env, range: Range): Promise<Thanks> {
   });
 }
 
+export type AdVisit = { source: string; medium: string; campaign: string; content: string; sessions: number };
+
+/** Visits arriving with campaign tags (source, medium, campaign, ad). Filtering to paid traffic happens in advertising.ts. */
+export async function getCampaignVisits(env: Env, range: Range): Promise<AdVisit[]> {
+  return cached(`c:${range.from}:${range.to}`, async () => {
+    const rows = await runReport(env, {
+      dimensions: ['sessionSource', 'sessionMedium', 'sessionCampaignName', 'sessionManualAdContent'],
+      metrics: ['sessions'],
+      range,
+      orderMetric: 'sessions',
+      limit: 2000,
+    });
+    return rows.map((r) => ({ source: String(r.sessionSource), medium: String(r.sessionMedium), campaign: String(r.sessionCampaignName), content: String(r.sessionManualAdContent), sessions: Number(r.sessions) }));
+  });
+}
+
 // ---- Demo data (local testing only; used when DEMO_DATA is set) ----
 function demoReport(q: Query): Row[] {
   const rnd = (s: string) => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return (h % 1000) / 1000; };
   const days = daysBetween(q.range.from, q.range.to);
   const dims = q.dimensions ?? [];
+  if (dims[0] === 'sessionSource')
+    return [
+      { sessionSource: 'meta', sessionMedium: 'paid_social', sessionCampaignName: 'Demo Architects campaign', sessionManualAdContent: 'Architects Ad A', sessions: days * 6 },
+      { sessionSource: 'meta', sessionMedium: 'paid_social', sessionCampaignName: 'Demo Architects campaign', sessionManualAdContent: 'Architects Ad B', sessions: days * 3 },
+      { sessionSource: 'pinterest', sessionMedium: 'paid_social', sessionCampaignName: 'Demo Interior board', sessionManualAdContent: '1234567890', sessions: days * 4 },
+      { sessionSource: 'Pinterest', sessionMedium: 'organic', sessionCampaignName: '(not set)', sessionManualAdContent: '(not set)', sessions: days },
+      { sessionSource: 'google', sessionMedium: 'organic', sessionCampaignName: '(organic)', sessionManualAdContent: '(not set)', sessions: days * 30 },
+    ];
   if (dims.length === 0) return [{ sessions: days * 118, activeUsers: days * 96 }];
   if (dims[0] === 'date')
     return Array.from({ length: days }, (_, i) => {

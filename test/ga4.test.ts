@@ -14,7 +14,7 @@ const v = createVerify('RSA-SHA256').update(`${h}.${c}`);
 assert.ok(v.verify(publicKey, Buffer.from(s.replace(/-/g, '+').replace(/_/g, '/'), 'base64')), 'signature verifies');
 const claim = JSON.parse(Buffer.from(c, 'base64url').toString());
 assert.equal(claim.iss, 'x@y.iam.gserviceaccount.com');
-assert.equal(claim.scope, 'https://www.googleapis.com/auth/analytics.readonly');
+assert.equal(claim.scope, 'https://www.googleapis.com/auth/analytics.readonly https://www.googleapis.com/auth/spreadsheets.readonly');
 assert.equal(claim.exp - claim.iat, 3600);
 
 // 2. parseReport

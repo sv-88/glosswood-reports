@@ -1,7 +1,9 @@
 // Loads the data behind each report. Website analytics (GA4) failing never breaks the forms report.
 import { loadSubmissions } from './data';
 import { summarise, previousRange } from './aggregate';
-import { ga4Configured, getThankYou, getTraffic, type Thanks, type Traffic } from './ga4';
+import { ga4Configured, getCampaignVisits, getThankYou, getTraffic, type AdVisit, type Thanks, type Traffic } from './ga4';
+import { summariseAds, type AdSummary } from './advertising';
+import { loadSpend, spendConfigured } from './spend';
 import type { Env } from './env';
 import type { Range } from './range';
 
@@ -66,4 +68,22 @@ export async function loadEnquiry(env: Env, range: Range, compare: boolean): Pro
   } catch {
     return { ok: false, msg: FAILED };
   }
+}
+
+export type AdsData = { cur: AdSummary; prev: AdSummary | null; prevRange: Range; spendOk: boolean; visitsOk: boolean };
+
+/** Paid advertising. Missing spend or analytics still shows what is available, with a note. */
+export async function loadAdvertising(env: Env, range: Range, compare: boolean): Promise<Loaded<AdsData>> {
+  let subs;
+  try { subs = await loadSubmissions(env); } catch { return { ok: false, msg: 'The report could not load the latest submissions. Please try again shortly.' }; }
+  const prevRange = previousRange(range);
+  const [spend, visitsCur, visitsPrev] = await Promise.all([
+    spendConfigured(env) ? loadSpend(env).catch(() => null) : Promise.resolve(null),
+    ga4Configured(env) ? getCampaignVisits(env, range).catch(() => null) : Promise.resolve(null),
+    ga4Configured(env) && compare ? getCampaignVisits(env, prevRange).catch(() => null) : Promise.resolve(null),
+  ]);
+  const sp = spend ?? [];
+  const cur = summariseAds(subs, sp, visitsCur ?? [], range);
+  const prev = compare ? summariseAds(subs, sp, visitsPrev ?? [], prevRange) : null;
+  return { ok: true, data: { cur, prev, prevRange, spendOk: spend !== null, visitsOk: visitsCur !== null } };
 }

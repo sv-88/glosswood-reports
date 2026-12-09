@@ -6,7 +6,7 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "test": "node --experimental-strip-types test/aggregate.test.ts && tsx test/ga4.test.ts"
+    "test": "node --experimental-strip-types test/aggregate.test.ts && tsx test/ga4.test.ts && tsx test/advertising.test.ts"
   },
   "dependencies": {
     "@astrojs/cloudflare": "^12.0.0",

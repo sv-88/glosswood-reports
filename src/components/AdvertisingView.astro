@@ -1,0 +1,70 @@
+---
+import Stats from './Stats.astro';
+import Takeaway from './Takeaway.astro';
+import { adsTakeaway, fmtMoney } from '../lib/takeaway';
+import { costPer } from '../lib/advertising';
+import { fmtNum } from '../lib/range';
+const { r } = Astro.props;
+const dash = '–';
+const cpe = (t: any) => { const c = costPer(t); return c === null ? dash : fmtMoney(c); };
+const plat = (p: string) => (p === 'meta' ? 'Meta' : 'Pinterest');
+---
+{!r.ok && <p class="card err">{r.msg}</p>}
+{r.ok && (() => {
+  const d = r.data;
+  const { cur, prev, prevRange } = d;
+  const t = cur.total;
+  const money = (n: number) => fmtMoney(n);
+  const prevCpe = prev ? costPer(prev.total) : null;
+  const curCpe = costPer(t);
+  return (
+    <>
+      <Takeaway lines={adsTakeaway(d)} />
+      {!d.spendOk && <p class="card err">Ad spend could not be loaded, so costs are not shown. Check that the spend sheet is shared with the report and that SPEND_SHEET_ID is set.</p>}
+      {!d.visitsOk && <p class="card err">Website analytics could not be loaded, so paid visits are not shown.</p>}
+      <Stats prevRange={prevRange} items={[
+        { label: 'Ad spend', n: money(t.spend), raw: t.spend, p: prev?.total.spend, pd: prev ? money(prev.total.spend) : undefined },
+        { label: 'Clicks (platform)', n: fmtNum(t.clicks), raw: t.clicks, p: prev?.total.clicks },
+        { label: 'Visits (GA4)', n: fmtNum(t.visits), raw: t.visits, p: prev?.total.visits },
+        { label: 'Enquiries', n: fmtNum(t.enquiries), raw: t.enquiries, p: prev?.total.enquiries },
+        { label: 'Cost per enquiry', n: curCpe === null ? dash : money(curCpe), raw: curCpe ?? 0, p: curCpe === null || prevCpe === null ? undefined : prevCpe, pd: prevCpe === null ? undefined : money(prevCpe) },
+      ]} />
+
+      <section class="card">
+        <h2>Meta and Pinterest</h2>
+        <p class="note">Spend and clicks are as reported by each platform. Visits come from Google Analytics. Enquiries are form submissions that arrived from a tagged ad.</p>
+        <div class="trow head" style="--c:6"><div>Platform</div><div>Spend</div><div>Clicks</div><div>Visits</div><div>Enquiries</div><div>Cost per enquiry</div><div>Sample / Contact</div></div>
+        {(['meta', 'pinterest'] as const).map((p) => { const x = cur.byPlatform[p]; return (
+          <div class="trow" style="--c:6"><div>{plat(p)}</div><div>{money(x.spend)}</div><div>{fmtNum(x.clicks)}</div><div>{fmtNum(x.visits)}</div><div>{fmtNum(x.enquiries)}</div><div>{cpe(x)}</div><div>{x.sample} / {x.contact}</div></div>
+        ); })}
+        <div class="trow" style="--c:6"><div><strong>Total</strong></div><div><strong>{money(t.spend)}</strong></div><div><strong>{fmtNum(t.clicks)}</strong></div><div><strong>{fmtNum(t.visits)}</strong></div><div><strong>{fmtNum(t.enquiries)}</strong></div><div><strong>{cpe(t)}</strong></div><div>{t.sample} / {t.contact}</div></div>
+      </section>
+
+      <section class="card">
+        <h2>Campaigns</h2>
+        <p class="note">Matched on the campaign name in the ad link and in the spend sheet</p>
+        <div class="trow head" style="--c:5"><div>Campaign</div><div>Spend</div><div>Clicks</div><div>Visits</div><div>Enquiries</div><div>Cost per enquiry</div></div>
+        {cur.campaigns.map((c: any) => <div class="trow" style="--c:5"><div>{c.label}&nbsp;<span class="note">({plat(c.platform)})</span></div><div>{money(c.spend)}</div><div>{fmtNum(c.clicks)}</div><div>{fmtNum(c.visits)}</div><div>{fmtNum(c.enquiries)}</div><div>{cpe(c)}</div></div>)}
+        {cur.campaigns.length === 0 && <p class="note">No campaign data for this period.</p>}
+      </section>
+
+      <section class="card">
+        <h2>Ads</h2>
+        <p class="note">Meta ads are matched by ad name; Pinterest ads by ad ID</p>
+        <div class="trow head" style="--c:5"><div>Ad</div><div>Spend</div><div>Clicks</div><div>Visits</div><div>Enquiries</div><div>Cost per enquiry</div></div>
+        {cur.ads.map((a: any) => <div class="trow" style="--c:5"><div>{a.label}&nbsp;<span class="note">({plat(a.platform)}{a.sub ? ` · ${a.sub}` : ''})</span></div><div>{money(a.spend)}</div><div>{fmtNum(a.clicks)}</div><div>{fmtNum(a.visits)}</div><div>{fmtNum(a.enquiries)}</div><div>{cpe(a)}</div></div>)}
+        {cur.ads.length === 0 && <p class="note">No ad data for this period.</p>}
+      </section>
+
+      <section class="card">
+        <h2>Landing pages</h2>
+        <p class="note">The page each enquiring visitor first arrived on from an ad</p>
+        <div class="trow head" style="--c:3"><div>Page</div><div>Meta</div><div>Pinterest</div><div>Total</div></div>
+        {cur.pages.map((p: any) => <div class="trow" style="--c:3"><div>{p.label}</div><div>{p.meta}</div><div>{p.pinterest}</div><div>{p.meta + p.pinterest}</div></div>)}
+        {cur.pages.length === 0 && <p class="note">No enquiries from ads in this period.</p>}
+      </section>
+
+      <p class="foot">Sources: Meta and Pinterest spend from the studio's ad spend sheet (updated weekly, so the latest days may be missing); Google Analytics 4 visits; Webflow form submissions with campaign tags. Enquiries are attributed to the last ad a visitor clicked in the 30 days before submitting. Perth time (AWST).</p>
+    </>
+  );
+})()}
