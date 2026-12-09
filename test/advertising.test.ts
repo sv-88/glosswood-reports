@@ -92,6 +92,9 @@ const lines = adsTakeaway({ cur: s, prev: null, prevRange: r, spendOk: true, vis
 assert.match(lines[0], /\$30\.50/);
 assert.match(lines[0], /3 enquiries/);
 assert.match(lines[0], /\$10\.17 per enquiry/);
+const lines2 = adsTakeaway({ cur: s, prev: null, prevRange: r, spendOk: true, visitsOk: true, warnings: [], estimate: 20, prevEstimate: null, trend: tr });
+assert.match(lines2[0], /about 20 enquiries.*about \$1\.53 per enquiry/);
+assert.match(lines2[1], /3 of these enquiries have been traced/);
 const demo = await loadAdvertising({ DEMO_DATA: '1' } as any, { from: '2026-12-01', to: '2026-12-08' }, true);
 assert.ok(demo.ok && demo.data.cur.total.spend > 0 && demo.data.cur.ads.length >= 3);
 assert.ok(demo.ok && demo.data.estimate !== null && demo.data.trend.rows.length > 0);

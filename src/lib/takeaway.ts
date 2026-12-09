@@ -70,12 +70,20 @@ export function adsTakeaway(d: AdsData): string[] {
   const t = cur.total;
   if (t.spend === 0 && t.visits === 0 && t.enquiries === 0) return ['No paid advertising spend, visits or enquiries were recorded in this period.'];
   const out: string[] = [];
-  if (d.spendOk && t.spend > 0) {
+  const est = d.estimate;
+  const useEst = est !== null && est > t.enquiries;
+  if (d.spendOk && t.spend > 0 && useEst) {
+    let line = `Meta and Pinterest advertising cost ${fmtMoney(t.spend)}, which brought ${plural(t.clicks, 'click')}, ${plural(t.visits, 'website visit')} and about ${fmtNum(est!)} ${est === 1 ? 'enquiry' : 'enquiries'} (Google Analytics count of paid social). That is about ${fmtMoney(t.spend / est!)} per enquiry.`;
+    const pe = d.prevEstimate && prev && prev.total.spend > 0 ? prev.total.spend / d.prevEstimate : null;
+    if (pe !== null && pe > 0 && Math.abs(t.spend / est! - pe) / pe >= 0.01) line += ` The previous period was about ${fmtMoney(pe)}, so cost per enquiry is ${t.spend / est! < pe ? 'down' : 'up'} ${Math.abs(Math.round(((t.spend / est! - pe) / pe) * 100))}%.`;
+    out.push(line);
+    out.push(`${fmtNum(t.enquiries)} of these ${est === 1 ? 'enquiry has' : 'enquiries have'} been traced to a specific ad. Tracing only began when campaign tags were added to the forms, so earlier enquiries show in the total but not by ad.`);
+  } else if (d.spendOk && t.spend > 0) {
     const cpe = costPer(t);
     let line = `Meta and Pinterest advertising cost ${fmtMoney(t.spend)}, which brought ${plural(t.clicks, 'click')}, ${plural(t.visits, 'website visit')} and ${plural(t.enquiries, 'enquiry').replace('enquirys', 'enquiries')}.`;
     if (cpe !== null) line += ` That is ${fmtMoney(cpe)} per enquiry.`;
-    const pc = prev ? costPer(prev.total) : null;
-    if (cpe !== null && pc !== null && Math.abs(cpe - pc) / pc >= 0.01) line += ` The previous period was ${fmtMoney(pc)}, so cost per enquiry is ${cpe < pc ? 'down' : 'up'} ${Math.abs(Math.round(((cpe - pc) / pc) * 100))}%.`;
+    const pc = prev && prev.total.spend > 0 ? costPer(prev.total) : null;
+    if (cpe !== null && pc !== null && pc > 0 && Math.abs(cpe - pc) / pc >= 0.01) line += ` The previous period was ${fmtMoney(pc)}, so cost per enquiry is ${cpe < pc ? 'down' : 'up'} ${Math.abs(Math.round(((cpe - pc) / pc) * 100))}%.`;
     out.push(line);
   } else if (!d.spendOk) {
     out.push(`Ad spend is not connected, so costs can not be shown. Paid visits (${fmtNum(t.visits)}) and enquiries (${fmtNum(t.enquiries)}) are shown below.`);
@@ -89,8 +97,6 @@ export function adsTakeaway(d: AdsData): string[] {
   }
   const best = cur.ads.filter((a) => a.enquiries > 0).sort((a, b) => b.enquiries - a.enquiries)[0];
   if (best) out.push(`The best performing ad was “${best.label}” (${best.platform === 'meta' ? 'Meta' : 'Pinterest'}) with ${plural(best.enquiries, 'enquiry').replace('enquirys', 'enquiries')}.`);
-  if (d.estimate !== null && d.estimate > t.enquiries && t.spend > 0)
-    out.push(`Google Analytics counted ${fmtNum(d.estimate)} enquiries from paid social in this period (an estimate, because campaign tags only cover part of it). On that basis cost per enquiry is about ${fmtMoney(t.spend / d.estimate)}.`);
   if (cur.allEnquiries > 0) out.push(`${fmtNum(cur.untracked)} of ${fmtNum(cur.allEnquiries)} enquiries did not come from a tagged Meta or Pinterest ad (organic, search, direct, or before tracking began).`);
   return out;
 }
