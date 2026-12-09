@@ -25,38 +25,52 @@ export function parseSheetDate(v: unknown): string | null {
 
 /** Sheet rows (without the header row) -> spend rows. Rows with another platform (such as the example row) or no valid date are ignored. */
 export function parseSpendRows(values: unknown[][]): SpendRow[] {
+  return parseSpendSheet(values).rows;
+}
+
+/** Same as parseSpendRows, plus plain-English warnings about rows that look wrong (unreadable dates, future dates, unknown platforms). */
+export function parseSpendSheet(values: unknown[][], todayKey = dayKey(Date.now())): { rows: SpendRow[]; warnings: string[] } {
   const out: SpendRow[] = [];
-  for (const r of values ?? []) {
+  let badDate = 0, future = 0, badPlatform = 0;
+  const examples: string[] = [];
+  for (const [i, r] of (values ?? []).entries()) {
+    if (!r || r.every((c) => c === '' || c == null)) continue;
     const platform = String(r[1] ?? '').trim().toLowerCase();
-    if (platform !== 'meta' && platform !== 'pinterest') continue;
+    if (platform !== 'meta' && platform !== 'pinterest') { if (platform && platform !== 'example') badPlatform++; continue; }
     const date = parseSheetDate(r[0]);
-    if (!date) continue;
+    if (!date) { badDate++; if (examples.length < 3) examples.push(`row ${i + 2}`); continue; }
+    if (date > todayKey) { future++; if (examples.length < 3) examples.push(`row ${i + 2}`); continue; }
     out.push({
       date, platform,
       campaign: String(r[2] ?? '').trim(), adSet: String(r[3] ?? '').trim(), adName: String(r[4] ?? '').trim(), adId: String(r[5] ?? '').trim(),
       spend: num(r[6]), impressions: num(r[7]), clicks: num(r[8]),
     });
   }
-  return out;
+  const warnings: string[] = [];
+  const where = examples.length ? ` (for example ${examples.join(', ')})` : '';
+  if (badDate) warnings.push(`${badDate} spend ${badDate === 1 ? 'row has' : 'rows have'} a date that could not be read and ${badDate === 1 ? 'was' : 'were'} left out${where}. Use YYYY-MM-DD or DD/MM/YYYY.`);
+  if (future) warnings.push(`${future} spend ${future === 1 ? 'row is' : 'rows are'} dated in the future and ${future === 1 ? 'was' : 'were'} left out${where}. This usually means day and month were swapped when pasting; check the sheet's locale is Australia.`);
+  if (badPlatform) warnings.push(`${badPlatform} spend ${badPlatform === 1 ? 'row has' : 'rows have'} a platform other than meta or pinterest and ${badPlatform === 1 ? 'was' : 'were'} left out.`);
+  return { rows: out, warnings };
 }
 
 export const spendConfigured = (env: Env) => !!env.DEMO_DATA || !!(env.SPEND_SHEET_ID && env.GA4_SERVICE_ACCOUNT_JSON);
 
-let cache: { at: number; rows: SpendRow[] } | null = null;
+let cache: { at: number; rows: SpendRow[]; warnings: string[] } | null = null;
 
-export async function loadSpend(env: Env): Promise<SpendRow[]> {
-  if (cache && Date.now() - cache.at < 300_000) return cache.rows;
-  let rows: SpendRow[];
+export async function loadSpend(env: Env): Promise<{ rows: SpendRow[]; warnings: string[] }> {
+  if (cache && Date.now() - cache.at < 300_000) return cache;
+  let rows: SpendRow[]; let warnings: string[] = [];
   if (env.DEMO_DATA) rows = demoSpend();
   else {
     const sa = parseServiceAccount(env.GA4_SERVICE_ACCOUNT_JSON!);
     const url = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(env.SPEND_SHEET_ID!)}/values/${encodeURIComponent('Spend!A2:I5000')}?valueRenderOption=UNFORMATTED_VALUE`;
     const res = await fetch(url, { headers: { Authorization: `Bearer ${await accessToken(sa)}` } });
     if (!res.ok) throw new Error(`Sheets ${res.status}`);
-    rows = parseSpendRows(((await res.json()) as any).values ?? []);
+    ({ rows, warnings } = parseSpendSheet(((await res.json()) as any).values ?? []));
   }
-  cache = { at: Date.now(), rows };
-  return rows;
+  cache = { at: Date.now(), rows, warnings };
+  return cache;
 }
 
 function demoSpend(): SpendRow[] {

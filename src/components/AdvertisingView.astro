@@ -21,6 +21,7 @@ const plat = (p: string) => (p === 'meta' ? 'Meta' : 'Pinterest');
     <>
       <Takeaway lines={adsTakeaway(d)} />
       {!d.spendOk && <p class="card err">Ad spend could not be loaded, so costs are not shown. Check that the spend sheet is shared with the report and that SPEND_SHEET_ID is set.</p>}
+      {d.warnings.map((w: string) => <p class="card err">Check the spend sheet: {w}</p>)}
       {!d.visitsOk && <p class="card err">Website analytics could not be loaded, so paid visits are not shown.</p>}
       <Stats prevRange={prevRange} items={[
         { label: 'Ad spend', n: money(t.spend), raw: t.spend, p: prev?.total.spend, pd: prev ? money(prev.total.spend) : undefined },

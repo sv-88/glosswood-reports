@@ -70,7 +70,7 @@ export async function loadEnquiry(env: Env, range: Range, compare: boolean): Pro
   }
 }
 
-export type AdsData = { cur: AdSummary; prev: AdSummary | null; prevRange: Range; spendOk: boolean; visitsOk: boolean };
+export type AdsData = { cur: AdSummary; prev: AdSummary | null; prevRange: Range; spendOk: boolean; visitsOk: boolean; warnings: string[] };
 
 /** Paid advertising. Missing spend or analytics still shows what is available, with a note. */
 export async function loadAdvertising(env: Env, range: Range, compare: boolean): Promise<Loaded<AdsData>> {
@@ -82,8 +82,8 @@ export async function loadAdvertising(env: Env, range: Range, compare: boolean):
     ga4Configured(env) ? getCampaignVisits(env, range).catch(() => null) : Promise.resolve(null),
     ga4Configured(env) && compare ? getCampaignVisits(env, prevRange).catch(() => null) : Promise.resolve(null),
   ]);
-  const sp = spend ?? [];
+  const sp = spend?.rows ?? [];
   const cur = summariseAds(subs, sp, visitsCur ?? [], range);
   const prev = compare ? summariseAds(subs, sp, visitsPrev ?? [], prevRange) : null;
-  return { ok: true, data: { cur, prev, prevRange, spendOk: spend !== null, visitsOk: visitsCur !== null } };
+  return { ok: true, data: { cur, prev, prevRange, spendOk: spend !== null, visitsOk: visitsCur !== null, warnings: spend?.warnings ?? [] } };
 }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { fromLive } from '../src/lib/aggregate';
 import { platformOf, summariseAds, costPer } from '../src/lib/advertising';
-import { parseSpendRows, parseSheetDate } from '../src/lib/spend';
+import { parseSpendRows, parseSpendSheet, parseSheetDate } from '../src/lib/spend';
 import { adsTakeaway } from '../src/lib/takeaway';
 import { loadAdvertising } from '../src/lib/reports';
 
@@ -28,6 +28,20 @@ const spend = parseSpendRows([
 assert.equal(spend.length, 4);
 assert.equal(spend[0].spend, 12.5);
 assert.equal(spend[0].impressions, 1500);
+
+const chk = parseSpendSheet([
+  ['2026-12-01', 'meta', 'C', '', 'A', '', 1, 1, 1],
+  ['2027-07-01', 'meta', 'C', '', 'A', '', 1, 1, 1], // future (swapped day/month)
+  ['garbage', 'meta', 'C', '', 'A', '', 1, 1, 1],
+  ['2026-12-01', 'tiktok', 'C', '', 'A', '', 1, 1, 1],
+  ['2026-12-01', 'example', 'C', '', 'A', '', 1, 1, 1], // example row: silently ignored
+  [],
+], '2026-12-09');
+assert.equal(chk.rows.length, 1);
+assert.equal(chk.warnings.length, 3);
+assert.match(chk.warnings[0], /could not be read.*row 4/);
+assert.match(chk.warnings[1], /future.*row 3/);
+assert.deepEqual(parseSpendSheet([['2026-12-01', 'meta', 'C', '', 'A', '', 1, 1, 1]], '2026-12-09').warnings, []);
 
 const sub = (t: string, name: string, f: Record<string, string>) => fromLive({ displayName: name, dateSubmitted: t, publishedPath: '/x', formResponse: { State: 'WA', ...f } })!;
 const subs = [
@@ -65,7 +79,7 @@ assert.equal(s.campaigns.length, 2);
 assert.deepEqual(s.pages.map((p) => [p.label, p.meta, p.pinterest]), [['/interior', 2, 0], ['/exterior', 0, 1]]);
 
 // takeaway + demo loader
-const lines = adsTakeaway({ cur: s, prev: null, prevRange: r, spendOk: true, visitsOk: true });
+const lines = adsTakeaway({ cur: s, prev: null, prevRange: r, spendOk: true, visitsOk: true, warnings: [] });
 assert.match(lines[0], /\$30\.50/);
 assert.match(lines[0], /3 enquiries/);
 assert.match(lines[0], /\$10\.17 per enquiry/);
