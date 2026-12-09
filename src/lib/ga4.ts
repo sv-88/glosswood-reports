@@ -180,6 +180,29 @@ export async function getCampaignVisits(env: Env, range: Range): Promise<AdVisit
   });
 }
 
+export type PaidEnquiries = { total: number; byDay: Record<string, number> };
+
+/** Thank-you page visits from the "Paid Social" channel, which needs no campaign tags. Used as an estimate for periods before tagging began. */
+export async function getPaidSocialEnquiries(env: Env, range: Range): Promise<PaidEnquiries> {
+  return cached(`p:${range.from}:${range.to}`, async () => {
+    const rows = await runReport(env, {
+      dimensions: ['date', 'sessionDefaultChannelGroup', 'pagePath'],
+      metrics: ['screenPageViews'],
+      range,
+      inList: { field: 'pagePath', values: [THANK_YOU.sample, THANK_YOU.contact] },
+    });
+    const out: PaidEnquiries = { total: 0, byDay: {} };
+    for (const r of rows) {
+      if (String(r.sessionDefaultChannelGroup) !== 'Paid Social') continue;
+      const d = ymd(String(r.date));
+      const n = Number(r.screenPageViews);
+      out.total += n;
+      out.byDay[d] = (out.byDay[d] || 0) + n;
+    }
+    return out;
+  });
+}
+
 // ---- Demo data (local testing only; used when DEMO_DATA is set) ----
 function demoReport(q: Query): Row[] {
   const rnd = (s: string) => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return (h % 1000) / 1000; };
@@ -194,6 +217,11 @@ function demoReport(q: Query): Row[] {
       { sessionSource: 'google', sessionMedium: 'organic', sessionCampaignName: '(organic)', sessionManualAdContent: '(not set)', sessions: days * 30 },
     ];
   if (dims.length === 0) return [{ sessions: days * 118, activeUsers: days * 96 }];
+  if (dims[0] === 'date' && dims.length === 3)
+    return Array.from({ length: days }, (_, i) => {
+      const d = shiftDay(q.range.from, i);
+      return { date: d.replace(/-/g, ''), sessionDefaultChannelGroup: 'Paid Social', pagePath: THANK_YOU.contact, screenPageViews: Math.round(rnd(d + 'p') * 2) };
+    });
   if (dims[0] === 'date')
     return Array.from({ length: days }, (_, i) => {
       const d = shiftDay(q.range.from, i);

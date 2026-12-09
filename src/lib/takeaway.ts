@@ -89,6 +89,8 @@ export function adsTakeaway(d: AdsData): string[] {
   }
   const best = cur.ads.filter((a) => a.enquiries > 0).sort((a, b) => b.enquiries - a.enquiries)[0];
   if (best) out.push(`The best performing ad was “${best.label}” (${best.platform === 'meta' ? 'Meta' : 'Pinterest'}) with ${plural(best.enquiries, 'enquiry').replace('enquirys', 'enquiries')}.`);
+  if (d.estimate !== null && d.estimate > t.enquiries && t.spend > 0)
+    out.push(`Google Analytics counted ${fmtNum(d.estimate)} enquiries from paid social in this period (an estimate, because campaign tags only cover part of it). On that basis cost per enquiry is about ${fmtMoney(t.spend / d.estimate)}.`);
   if (cur.allEnquiries > 0) out.push(`${fmtNum(cur.untracked)} of ${fmtNum(cur.allEnquiries)} enquiries did not come from a tagged Meta or Pinterest ad (organic, search, direct, or before tracking began).`);
   return out;
 }

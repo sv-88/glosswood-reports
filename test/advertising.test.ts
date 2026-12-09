@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { fromLive } from '../src/lib/aggregate';
-import { platformOf, summariseAds, costPer } from '../src/lib/advertising';
+import { platformOf, summariseAds, costPer, trendRows } from '../src/lib/advertising';
 import { parseSpendRows, parseSpendSheet, parseSheetDate } from '../src/lib/spend';
 import { adsTakeaway } from '../src/lib/takeaway';
 import { loadAdvertising } from '../src/lib/reports';
@@ -78,11 +78,21 @@ assert.deepEqual([pin.spend, pin.visits, pin.enquiries], [8, 20, 1]);
 assert.equal(s.campaigns.length, 2);
 assert.deepEqual(s.pages.map((p) => [p.label, p.meta, p.pinterest]), [['/interior', 2, 0], ['/exterior', 0, 1]]);
 
+// trend: daily buckets for a short range, monthly for a long one
+const tr = trendRows(subs, spend, { '2026-12-01': 2, '2026-12-03': 1, '2026-11-20': 9 }, r);
+assert.equal(tr.unit, 'day');
+assert.equal(tr.rows.length, 7);
+assert.deepEqual([tr.rows[0].spend, tr.rows[0].estimate, tr.rows[0].tagged], [12.5, 2, 1]);
+const tm = trendRows(subs, spend, { '2026-11-20': 9, '2026-12-03': 1 }, { from: '2026-10-01', to: '2026-12-08' });
+assert.equal(tm.unit, 'month');
+assert.deepEqual(tm.rows.map((x) => [x.key, x.estimate]), [['2026-11', 9], ['2026-12', 1]].map(([a, b]) => [a, b]));
+
 // takeaway + demo loader
-const lines = adsTakeaway({ cur: s, prev: null, prevRange: r, spendOk: true, visitsOk: true, warnings: [] });
+const lines = adsTakeaway({ cur: s, prev: null, prevRange: r, spendOk: true, visitsOk: true, warnings: [], estimate: null, prevEstimate: null, trend: tr });
 assert.match(lines[0], /\$30\.50/);
 assert.match(lines[0], /3 enquiries/);
 assert.match(lines[0], /\$10\.17 per enquiry/);
 const demo = await loadAdvertising({ DEMO_DATA: '1' } as any, { from: '2026-12-01', to: '2026-12-08' }, true);
 assert.ok(demo.ok && demo.data.cur.total.spend > 0 && demo.data.cur.ads.length >= 3);
+assert.ok(demo.ok && demo.data.estimate !== null && demo.data.trend.rows.length > 0);
 console.log('advertising checks passed');

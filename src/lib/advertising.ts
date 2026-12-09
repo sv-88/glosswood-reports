@@ -1,5 +1,5 @@
 // Paid advertising: joins platform spend (Google Sheet), visits (GA4) and enquiries (Webflow forms, via campaign tags on the ad link).
-import { inRange, type Range, type Sub } from './aggregate';
+import { daysBetween, dayKey, inRange, shiftDay, type Range, type Sub } from './aggregate';
 import type { AdVisit } from './ga4';
 import type { Platform, SpendRow } from './spend';
 
@@ -92,3 +92,21 @@ export function summariseAds(subs: Sub[], spend: SpendRow[], visits: AdVisit[], 
   };
 }
 export type AdSummary = ReturnType<typeof summariseAds>;
+
+export type TrendRow = { key: string; spend: number; estimate: number; tagged: number };
+
+/**
+ * Spend, Google Analytics paid-social enquiries (an estimate that works without campaign tags) and tagged enquiries,
+ * grouped by day (ranges up to 31 days) or calendar month.
+ */
+export function trendRows(subs: Sub[], spend: SpendRow[], gaByDay: Record<string, number>, r: Range) {
+  const unit: 'day' | 'month' = daysBetween(r.from, r.to) <= 31 ? 'day' : 'month';
+  const k = (d: string) => (unit === 'day' ? d : d.slice(0, 7));
+  const m = new Map<string, TrendRow>();
+  const get = (key: string) => { let x = m.get(key); if (!x) m.set(key, (x = { key, spend: 0, estimate: 0, tagged: 0 })); return x; };
+  for (const x of spend) if (x.date >= r.from && x.date <= r.to) get(k(x.date)).spend += x.spend;
+  for (const [d, n] of Object.entries(gaByDay)) if (d >= r.from && d <= r.to) get(k(d)).estimate += n;
+  for (const s of subs) if (inRange(s, r) && s.utm && platformOf(s.utm.source, s.utm.medium)) get(k(dayKey(s.t))).tagged++;
+  if (unit === 'day') for (let i = 0; i < daysBetween(r.from, r.to); i++) get(shiftDay(r.from, i));
+  return { unit, rows: [...m.values()].sort((a, b) => a.key.localeCompare(b.key)) };
+}

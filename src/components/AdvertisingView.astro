@@ -3,7 +3,7 @@ import Stats from './Stats.astro';
 import Takeaway from './Takeaway.astro';
 import { adsTakeaway, fmtMoney } from '../lib/takeaway';
 import { costPer } from '../lib/advertising';
-import { fmtNum } from '../lib/range';
+import { fmtNum, fmtBucket } from '../lib/range';
 const { r } = Astro.props;
 const dash = '–';
 const cpe = (t: any) => { const c = costPer(t); return c === null ? dash : fmtMoney(c); };
@@ -28,7 +28,8 @@ const plat = (p: string) => (p === 'meta' ? 'Meta' : 'Pinterest');
         { label: 'Clicks (platform)', n: fmtNum(t.clicks), raw: t.clicks, p: prev?.total.clicks },
         { label: 'Visits (GA4)', n: fmtNum(t.visits), raw: t.visits, p: prev?.total.visits },
         { label: 'Enquiries', n: fmtNum(t.enquiries), raw: t.enquiries, p: prev?.total.enquiries },
-        { label: 'Cost per enquiry', n: curCpe === null ? dash : money(curCpe), raw: curCpe ?? 0, p: curCpe === null || prevCpe === null ? undefined : prevCpe, pd: prevCpe === null ? undefined : money(prevCpe) },
+        ...(d.estimate !== null && t.spend > 0 && d.estimate > 0 ? [{ label: 'Est. cost per enquiry (GA4)', n: money(t.spend / d.estimate), raw: t.spend / d.estimate, p: prev && d.prevEstimate ? prev.total.spend / d.prevEstimate : undefined, pd: prev && d.prevEstimate ? money(prev.total.spend / d.prevEstimate) : undefined }] : []),
+        { label: 'Cost per enquiry (tagged)', n: curCpe === null ? dash : money(curCpe), raw: curCpe ?? 0, p: curCpe === null || prevCpe === null ? undefined : prevCpe, pd: prevCpe === null ? undefined : money(prevCpe) },
       ]} />
 
       <section class="card">
@@ -40,6 +41,19 @@ const plat = (p: string) => (p === 'meta' ? 'Meta' : 'Pinterest');
         ); })}
         <div class="trow" style="--c:6"><div><strong>Total</strong></div><div><strong>{money(t.spend)}</strong></div><div><strong>{fmtNum(t.clicks)}</strong></div><div><strong>{fmtNum(t.visits)}</strong></div><div><strong>{fmtNum(t.enquiries)}</strong></div><div><strong>{cpe(t)}</strong></div><div>{t.sample} / {t.contact}</div></div>
       </section>
+
+      {d.estimate !== null && (
+        <section class="card">
+          <h2>Cost per enquiry over time (estimate)</h2>
+          <p class="note">Enquiries here are visits to the thank-you pages from Google Analytics' “Paid Social” channel, which works without campaign tags, so it covers the months before tagging began. It combines Meta and Pinterest and can differ slightly from Webflow's count. “Tagged” is the exact count from ads carrying campaign tags.</p>
+          <div class="trow head" style="--c:4"><div>{d.trend.unit === 'day' ? 'Day' : 'Month'}</div><div>Spend</div><div>Enquiries (GA4 estimate)</div><div>Cost per enquiry (estimate)</div><div>Tagged enquiries</div></div>
+          {d.trend.rows.filter((x: any) => x.spend > 0 || x.estimate > 0 || x.tagged > 0).map((x: any) => (
+            <div class="trow" style="--c:4"><div>{fmtBucket(x.key, d.trend.unit)}</div><div>{money(x.spend)}</div><div>{fmtNum(x.estimate)}</div><div>{x.estimate > 0 && x.spend > 0 ? money(x.spend / x.estimate) : dash}</div><div>{fmtNum(x.tagged)}</div></div>
+          ))}
+          <div class="trow" style="--c:4"><div><strong>Total</strong></div><div><strong>{money(t.spend)}</strong></div><div><strong>{fmtNum(d.estimate)}</strong></div><div><strong>{d.estimate > 0 && t.spend > 0 ? money(t.spend / d.estimate) : dash}</strong></div><div><strong>{fmtNum(t.enquiries)}</strong></div></div>
+          {d.trend.unit === 'month' && <p class="note" style="margin-top:.6rem">A month at either end of the range may be partial.</p>}
+        </section>
+      )}
 
       <section class="card">
         <h2>Campaigns</h2>
